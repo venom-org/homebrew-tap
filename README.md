@@ -20,10 +20,7 @@ brew install <tool>
 
 | Formula | What it is | Platforms |
 |---|---|---|
-| [`venom-org/tap/venomx`](Formula/venomx.rb) | [venomx](https://github.com/venom-org/venomx), a terminal multiplexer for humans and agents | macOS arm64, Linux x86_64 |
-
-On a platform with no prebuilt binary, `brew install` stops with an architecture error before
-downloading anything.
+| [`venom-org/tap/venomx`](Formula/venomx.rb) | [venomx](https://github.com/venom-org/venomx), a terminal multiplexer for humans and agents | macOS 15 or later (arm64, x86_64), Linux (x86_64, arm64) |
 
 ## Updating a formula
 
