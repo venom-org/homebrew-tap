@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Point a formula at another release of its tool.
+
+Usage: update-formula <formula.rb> <version> <sha256sums.txt>
+
+Every release asset URL in the formula
+(https://github.com/<owner>/<repo>/releases/download/v<old>/<asset>) moves to
+v<version>, the sha256 line that follows each URL gets that asset's checksum
+from the release's sha256sums.txt, and the version line becomes <version>.
+Platforms are not added or removed: a formula's targets change by hand.
+
+Fails, leaving the formula untouched, when the formula has no release URL, when
+a URL has no sha256 line after it, or when an asset is missing from the sums.
+"""
+
+import re
+import sys
+
+URL = re.compile(r'^(\s*url\s+")(https://github\.com/[^/"]+/[^/"]+/releases/download/)v[^/"]+/([^/"]+)(".*)$')
+SHA = re.compile(r'^(\s*sha256\s+")[0-9a-f]{64}(".*)$')
+VERSION_LINE = re.compile(r'^(\s*version\s+")[^"]*(".*)$')
+VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
+
+
+def fail(message):
+    sys.exit(f"update-formula: {message}")
+
+
+def read_sums(path):
+    sums = {}
+    with open(path) as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+                continue
+            sums[parts[1].lstrip("*")] = parts[0]
+    return sums
+
+
+def main():
+    if len(sys.argv) != 4:
+        fail("usage: update-formula <formula.rb> <version> <sha256sums.txt>")
+    formula, version, sums_path = sys.argv[1:]
+    if not VERSION.match(version):
+        fail(f"not a version: {version!r}")
+    sums = read_sums(sums_path)
+
+    with open(formula) as f:
+        lines = f.read().split("\n")
+
+    pending = None  # asset whose sha256 line comes next
+    urls = 0
+    versions = 0
+    for i, line in enumerate(lines):
+        if m := URL.match(line):
+            if pending:
+                fail(f"no sha256 line after the URL for {pending}")
+            asset = m.group(3)
+            if asset not in sums:
+                fail(f"{asset} is not in {sums_path}")
+            lines[i] = f"{m.group(1)}{m.group(2)}v{version}/{asset}{m.group(4)}"
+            pending = asset
+            urls += 1
+        elif m := SHA.match(line):
+            if pending:
+                lines[i] = f"{m.group(1)}{sums[pending]}{m.group(2)}"
+                pending = None
+        elif m := VERSION_LINE.match(line):
+            lines[i] = f"{m.group(1)}{version}{m.group(2)}"
+            versions += 1
+    if pending:
+        fail(f"no sha256 line after the URL for {pending}")
+    if urls == 0:
+        fail(f"no release URL in {formula}")
+    if versions > 1:
+        fail(f"more than one version line in {formula}")
+
+    with open(formula, "w") as f:
+        f.write("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
