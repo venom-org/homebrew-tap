@@ -1,0 +1,98 @@
+# Points a formula at a release of its tool, through a pull request that this
+# workflow opens and merges itself. Run it by hand after a release:
+#
+#   gh workflow run update.yml --repo venom-org/homebrew-tap -f tool=venomx
+#   gh workflow run update.yml --repo venom-org/homebrew-tap -f tool=venomx -f version=0.0.2
+#
+# It uses only this repository's GITHUB_TOKEN. Opening and merging the pull
+# request needs "Allow GitHub Actions to create and approve pull requests" in
+# the repository settings. Pull requests opened with GITHUB_TOKEN start no
+# workflows, so if main ever requires status checks, this needs another way in.
+
+name: Update formula
+
+on:
+  workflow_dispatch:
+    inputs:
+      tool:
+        description: Formula to update (venom-org/<tool> is its repository)
+        type: choice
+        required: true
+        options:
+          - venomx
+      version:
+        description: Release version without the leading v (default the release marked latest)
+        type: string
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-${{ inputs.tool }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TOOL: ${{ inputs.tool }}
+      VERSION_INPUT: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve the release
+        id: release
+        run: |
+          version="${VERSION_INPUT#v}"
+          if [ -z "$version" ]; then
+            tag="$(gh api "repos/venom-org/$TOOL/releases/latest" --jq .tag_name)"
+            version="${tag#v}"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::not a version: $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "$TOOL $version"
+
+      - name: Rewrite the formula
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          sums="$RUNNER_TEMP/release"
+          gh release download "v$VERSION" --repo "venom-org/$TOOL" --pattern sha256sums.txt --dir "$sums"
+          .github/scripts/update-formula "Formula/$TOOL.rb" "$VERSION" "$sums/sha256sums.txt"
+          git diff
+
+      - name: Open and merge the pull request
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if git diff --quiet; then
+            echo "Formula/$TOOL.rb is already at $VERSION: nothing to do."
+            exit 0
+          fi
+          branch="update-$TOOL-$VERSION"
+          title="Update $TOOL to $VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push --force origin "$branch"
+          if [ "$(gh pr view "$branch" --json state --jq .state 2>/dev/null || true)" != OPEN ]; then
+            gh pr create --base main --head "$branch" --title "$title" \
+              --body "Points \`Formula/$TOOL.rb\` at the $TOOL $VERSION release: version, asset URLs and their checksums from the release's \`sha256sums.txt\`."
+          fi
+          # A new pull request can take a moment to become mergeable.
+          for _ in 1 2 3 4 5; do
+            gh pr merge "$branch" --squash && break
+            sleep 10
+          done
+          if [ "$(gh pr view "$branch" --json state --jq .state)" != MERGED ]; then
+            echo "::error::could not merge the pull request for $branch"
+            exit 1
+          fi
