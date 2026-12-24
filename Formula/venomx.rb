@@ -1,7 +1,7 @@
 class Venomx < Formula
   desc "Terminal multiplexer for humans and agents"
   homepage "https://github.com/venom-org/venomx"
-  version "0.0.1-alpha.8"
+  version "0.0.1-alpha.10"
   license "MIT"
 
   # One prebuilt release binary per platform. Each url line is followed by its
@@ -11,23 +11,23 @@ class Venomx < Formula
     depends_on macos: :sequoia
 
     on_arm do
-      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.8/venomx-aarch64-macos.tar.gz"
-      sha256 "00934f5c9fffcaa9de481707cdb11b473cdbea44f9efa2b2d7a7882eebf53536"
+      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.10/venomx-aarch64-macos.tar.gz"
+      sha256 "e10ed931909426b19241347381c39ca598a28abe03555d2ae2b205c728b2dac8"
     end
     on_intel do
-      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.8/venomx-x86_64-macos.tar.gz"
-      sha256 "bb96006e05d8f8b2bf901d6b0f1cd605f858ff27a865665bca8da692ccb6c7cb"
+      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.10/venomx-x86_64-macos.tar.gz"
+      sha256 "8dc9571bb63b02f27133b22b7aa586546da991d765e6e575e9a0c4bd0e3f9dda"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.8/venomx-aarch64-linux.tar.gz"
-      sha256 "a9bb636b460ae00f150bc0840d2d5d74bb51903ab1031e3e4b0928da2e09df9e"
+      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.10/venomx-aarch64-linux.tar.gz"
+      sha256 "a726465e4481c46088c21ff784e0d38e302cd825ea02654d65d62901de18626f"
     end
     on_intel do
-      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.8/venomx-x86_64-linux.tar.gz"
-      sha256 "855a4e5443418d555d2771e594cd25a8f601e76cb08048e45238faa879ddfc9b"
+      url "https://github.com/venom-org/venomx/releases/download/v0.0.1-alpha.10/venomx-x86_64-linux.tar.gz"
+      sha256 "9c2fa3d5757477a6216736f663c936a6cd66d8be763635053fd4935c2b227e24"
     end
   end
 
